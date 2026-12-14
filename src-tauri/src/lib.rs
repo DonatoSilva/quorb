@@ -316,6 +316,43 @@ fn on_shortcut(app: &AppHandle, action: &str) {
     }
 }
 
+/// Starts the single long-lived portal session for this app run (#312, T3a).
+///
+/// The batch is the intent recorded by the startup `apply_shortcuts` call. The
+/// config-save path only replaces that intent and never triggers this task, so
+/// the desktop consent dialog cannot open on every save. Re-running the app
+/// creates a new session and binds once again because portal sessions do not
+/// persist across startups.
+#[cfg(target_os = "linux")]
+fn start_portal_shortcuts(app: &AppHandle) {
+    let Some(state) = app.try_state::<Shortcuts>() else {
+        return;
+    };
+    let batch = state.portal.shortcuts();
+    if batch.is_empty() {
+        return;
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let mut backend = portal::AshpdBackend;
+        let mut on_update = |update: portal::PortalUpdate| match update {
+            portal::PortalUpdate::Activated(id) => {
+                if let Some(action) = portal::action_for_shortcut_id(&id) {
+                    on_shortcut(&app, action);
+                }
+            }
+            portal::PortalUpdate::Triggers(triggers) => {
+                eprintln!("{triggers:?}");
+            }
+        };
+        if let Err(error) =
+            portal::run_session(&mut backend, portal::DEFAULT_APP_ID, &batch, &mut on_update).await
+        {
+            eprintln!("{error}");
+        }
+    });
+}
+
 #[tauri::command]
 fn shortcut_errors(state: State<'_, Shortcuts>) -> Vec<String> {
     state.errors.lock().unwrap().clone()
@@ -1556,6 +1593,8 @@ fn start_main_ui(app: &AppHandle) -> tauri::Result<()> {
     }
 
     apply_shortcuts(app, &cfg.shortcuts);
+    #[cfg(target_os = "linux")]
+    start_portal_shortcuts(app);
     // En Windows la bandeja la crea el plugin de Nexo de forma lazy (según el
     // hub); fuera de Windows se crea aquí como siempre. (#281)
     #[cfg(not(windows))]

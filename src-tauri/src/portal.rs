@@ -16,5 +16,12 @@
 
 mod convert;
 mod intent;
+mod session;
 
-pub(crate) use intent::{BoundShortcut, PortalIntent, PortalRegistrar};
+/// Default application id for the portal host registry. #312 T3a does not
+/// resolve the app id (that is T3c): the value is injected, and T3c replaces
+/// this default with the real `.desktop`-backed resolution.
+pub(crate) const DEFAULT_APP_ID: &str = "es.egdev.quorb";
+
+pub(crate) use intent::{action_for_shortcut_id, BoundShortcut, PortalIntent, PortalRegistrar};
+pub(crate) use session::{run_session, AshpdBackend, PortalUpdate};
