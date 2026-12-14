@@ -199,6 +199,13 @@ struct Shortcuts {
     /// task binds it once at startup and never on config saves (#312, T3a).
     #[cfg(target_os = "linux")]
     portal: portal::PortalIntent,
+    /// Portal probe handle (#312, T3b/T3c): it owns the session-bus connection
+    /// that carries the app-id `Register` (the shortcut session has to reuse
+    /// it) and caches no resolution, so probing again re-resolves after a
+    /// portal restart. T3d (UI) and T3e (capability routing) consume it.
+    #[cfg(target_os = "linux")]
+    #[allow(dead_code)]
+    portal_probe: tauri::async_runtime::Mutex<portal::PortalProbe>,
 }
 
 /// (Re)registra los atajos globales según la config.
@@ -351,6 +358,20 @@ fn start_portal_shortcuts(app: &AppHandle) {
             eprintln!("{error}");
         }
     });
+}
+
+/// Runs the portal probe on the app's probe handle (#312, T3b/T3c).
+///
+/// Probing again is how a portal restart gets re-resolved: the app-id
+/// `Register` is sent again on the same connection instead of trusting a
+/// cached resolution. T3d (UI) and T3e (capability routing) call this and feed
+/// the outcome to `shortcuts::derive_shortcut_status`.
+#[cfg(target_os = "linux")]
+#[allow(dead_code)]
+async fn refresh_portal_probe(app: &AppHandle) -> Option<shortcuts::ProbeOutcome> {
+    let state = app.try_state::<Shortcuts>()?;
+    let mut probe = state.portal_probe.lock().await;
+    Some(probe.probe_async().await)
 }
 
 #[tauri::command]
