@@ -1,9 +1,10 @@
 //! XDG GlobalShortcuts portal client (#312, T3a–T3c).
 //!
 //! Linux-only module: the real D-Bus implementation lives behind
-//! `PortalBackend` (session) so batching, id mapping, trigger conversion and
-//! the session lifecycle are testable without a desktop or D-Bus; D-Bus error
-//! classification lives in `errors`.
+//! `PortalBackend` (session) and `PortalProbeBackend` (probe) so batching, id
+//! mapping, trigger conversion, the session lifecycle and the probe decision
+//! are testable without a desktop or D-Bus; D-Bus error classification lives
+//! in `errors`.
 //!
 //! Trigger syntax follows the XDG shortcuts specification: modifiers `CTRL`,
 //! `ALT`, `SHIFT`, `NUM`, `LOGO` plus an xkbcommon keysym without the
@@ -15,14 +16,15 @@
 //! intent here and never opens D-Bus. The single `BindShortcuts` batch runs
 //! once on the long-lived task started at app boot.
 //!
-//! The app-id resolution (T3c) only reads
-//! `org.freedesktop.host.portal.Registry.Register` on the connection the
-//! session will use.
+//! The probe (T3b) and the app-id resolution (T3c) only read: the interface
+//! version plus `org.freedesktop.host.portal.Registry.Register` on the
+//! connection the session will use.
 
 mod app_id;
 mod convert;
 mod errors;
 mod intent;
+mod probe;
 mod session;
 
 use std::future::Future;
@@ -35,6 +37,7 @@ pub(crate) const DEFAULT_APP_ID: &str = "es.egdev.quorb";
 
 pub(crate) use errors::{is_interface_missing, is_portal_absent};
 pub(crate) use intent::{action_for_shortcut_id, BoundShortcut, PortalIntent, PortalRegistrar};
+pub(crate) use probe::PortalProbe;
 pub(crate) use session::{run_session, AshpdBackend, PortalUpdate};
 
 pub(crate) type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
