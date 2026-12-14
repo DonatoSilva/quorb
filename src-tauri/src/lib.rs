@@ -31,6 +31,9 @@ mod secrets;
 // lleva su propio `allow(dead_code)` dentro del módulo, para no silenciar el
 // módulo entero.
 mod shortcuts;
+// The Linux GlobalShortcuts portal client (#312, T3a): ashpd/zbus only on Linux.
+#[cfg(target_os = "linux")]
+mod portal;
 mod uninstall;
 // La regla pura de visibilidad (#314): píxeles físicos, sin SO, sin GDK.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
