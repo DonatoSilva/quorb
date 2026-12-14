@@ -195,6 +195,10 @@ struct Shortcuts {
     map: Mutex<Vec<(Shortcut, &'static str)>>,
     errors: Mutex<Vec<String>>,
     warnings: Mutex<Vec<String>>,
+    /// Linux portal intent recorded by `apply_shortcuts`; the long-lived portal
+    /// task binds it once at startup and never on config saves (#312, T3a).
+    #[cfg(target_os = "linux")]
+    portal: portal::PortalIntent,
 }
 
 /// (Re)registra los atajos globales según la config.
@@ -211,12 +215,26 @@ fn apply_shortcuts(app: &AppHandle, cfg: &config::ShortcutsConfig) {
         ("open_peak", "Abrir el más cargado", cfg.open_peak.as_str()),
         ("refresh", "Actualizar", cfg.refresh.as_str()),
     ];
-    let (map, errors, warnings) = compute_shortcuts(
-        cfg.enabled,
-        wm_compat::is_wayland_session(),
-        &entries,
-        &mut |sc: &Shortcut| gs.register(sc.clone()).map_err(|e| e.to_string()),
-    );
+    #[cfg(target_os = "linux")]
+    let portal_intent = app.try_state::<Shortcuts>().map(|state| {
+        state.portal.clear();
+        state.portal.clone()
+    });
+    let mut register_x11 = |sc: &Shortcut| gs.register(sc.clone()).map_err(|e| e.to_string());
+    let wayland = wm_compat::is_wayland_session();
+    #[cfg(target_os = "linux")]
+    let (map, errors, warnings) = match portal_intent {
+        // The registrar only records the portal intent synchronously; it does
+        // not touch D-Bus here (#312, T3a hard rule).
+        Some(intent) => {
+            let mut registrar = portal::PortalRegistrar::new(&mut register_x11, intent);
+            compute_shortcuts(cfg.enabled, wayland, &entries, &mut registrar)
+        }
+        None => compute_shortcuts(cfg.enabled, wayland, &entries, &mut register_x11),
+    };
+    #[cfg(not(target_os = "linux"))]
+    let (map, errors, warnings) =
+        compute_shortcuts(cfg.enabled, wayland, &entries, &mut register_x11);
     if let Some(state) = app.try_state::<Shortcuts>() {
         *state.map.lock().unwrap() = map;
         *state.errors.lock().unwrap() = errors;
@@ -258,7 +276,7 @@ fn compute_shortcuts(
             continue;
         }
         match text.parse::<Shortcut>() {
-            Ok(sc) => match registrar.register(&sc) {
+            Ok(sc) => match registrar.register_entry(action, label, text, &sc) {
                 Ok(()) => {
                     map.push((sc, action));
                     if wayland {

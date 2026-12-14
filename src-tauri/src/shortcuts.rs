@@ -37,6 +37,28 @@ pub(crate) trait ShortcutRegistrar {
     /// (combinación inválida, atajo ya tomado por otra app, portal que
     /// rechazó el registro).
     fn register(&mut self, shortcut: &Shortcut) -> Result<(), String>;
+
+    /// Registers `shortcut` with the entry identity the portal needs to build
+    /// its batch (`action` is the stable shortcut id, `label` the description
+    /// shown by the desktop, `combo` the saved Quorb combination).
+    ///
+    /// #312 T3a seam extension: [`Self::register`] only receives the parsed
+    /// [`Shortcut`], so a portal registrar cannot know which action id a
+    /// shortcut belongs to. This default implementation delegates to
+    /// [`Self::register`], keeping closures and existing test doubles as they
+    /// were. The portal registrar only records the intent synchronously; the
+    /// single `BindShortcuts` call happens once at startup on the long-lived
+    /// async task, never on the config-save path.
+    fn register_entry(
+        &mut self,
+        action: &'static str,
+        label: &'static str,
+        combo: &str,
+        shortcut: &Shortcut,
+    ) -> Result<(), String> {
+        let _ = (action, label, combo);
+        self.register(shortcut)
+    }
 }
 
 /// Implementación blanket: cualquier closure con esa firma **es** un

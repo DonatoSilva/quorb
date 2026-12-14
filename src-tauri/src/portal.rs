@@ -15,11 +15,6 @@
 //! once on the long-lived task started at app boot.
 
 mod convert;
+mod intent;
 
-/// One shortcut returned by `BindShortcuts`, `ListShortcuts` or a signal.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct BoundShortcut {
-    pub(crate) id: String,
-    pub(crate) description: String,
-    pub(crate) trigger_description: String,
-}
+pub(crate) use intent::{BoundShortcut, PortalIntent, PortalRegistrar};
