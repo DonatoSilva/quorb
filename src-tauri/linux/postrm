@@ -1,0 +1,11 @@
+#!/bin/sh
+# postinst renames the bundler's Quorb.desktop to the app-id basename, which
+# dpkg does not track under that name. Remove it when the package is removed;
+# on upgrade the new package's postinst renames the freshly unpacked file.
+set -e
+
+case "${1:-}" in
+  remove|purge)
+    rm -f /usr/share/applications/es.egdev.quorb.desktop
+    ;;
+esac

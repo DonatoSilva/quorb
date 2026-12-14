@@ -1,0 +1,14 @@
+#!/bin/sh
+# Tauri 2.12 derives the installed desktop file name from productName
+# (Quorb.desktop), but the XDG GlobalShortcuts portal requires the basename to
+# match the app-id (es.egdev.quorb). Rename it after dpkg unpacks the package.
+set -e
+
+src=/usr/share/applications/Quorb.desktop
+dst=/usr/share/applications/es.egdev.quorb.desktop
+
+if [ -f "$src" ]; then
+  mv -f "$src" "$dst"
+fi
+
+test -f "$dst"
