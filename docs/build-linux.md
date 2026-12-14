@@ -264,6 +264,31 @@ Decisiones aceptadas en este baseline (revisables solo con evidencia nueva):
 | Paquete local | `.deb` (Debian/Ubuntu) y `.AppImage` (Arch y resto). AUR fuera del MVP. Firma digital fuera (F5) |
 | Compilación ≠ experiencia | El binario puede compilar y no ser usable en un compositor/distro dado; esto no se considera "soportado" sin la matriz §6 y el smoke real |
 
+### 5.1 Instalación en Linux: `.desktop` y app-id del portal (#312)
+
+El portal XDG GlobalShortcuts exige que exista una entrada `.desktop` cuyo
+nombre base coincida con el app-id (`es.egdev.quorb`). El app-id se deduce del
+scope de systemd o se registra con `org.freedesktop.host.portal.Registry`
+(xdg-desktop-portal 1.19.3 o posterior), pero en ambos casos la entrada
+`es.egdev.quorb.desktop` es obligatoria.
+
+- **`.deb`**: instala una única entrada, `/usr/share/applications/es.egdev.quorb.desktop`
+  (`Name=Quorb`, `Exec=quorb`, `Icon=quorb`, `Type=Application`). El bundler de
+  Tauri 2.12.1 deriva el nombre del archivo de `productName` y empaqueta
+  `Quorb.desktop`; el `postinst` lo renombra al desplegar el paquete y el
+  `postrm` borra el archivo renombrado al desinstalar. No queda una segunda
+  entrada `Quorb.desktop` en el menú.
+- **`.AppImage`**: no instala nada en el sistema; su `.desktop` sólo vive dentro
+  del AppDir y la integración con el escritorio es externa. Por eso, sin una
+  integración de escritorio (AppImageLauncher u otra) que exponga la entrada
+  con el nombre base `es.egdev.quorb.desktop` en `~/.local/share/applications`
+  o `/usr/share/applications`, el portal no puede resolver el app-id: el estado
+  de los atajos globales por el portal queda **`unavailable`/`unknown`**. El
+  AppImage de Tauri incrusta su entrada como `Quorb.desktop`, así que una
+  integración que conserve ese nombre tampoco resuelve el app-id; mientras no
+  exista la entrada con el basename del app-id, en el `.AppImage` los atajos
+  globales no tienen el camino del portal disponible.
+
 ## 6. Matriz de 8 entornos (L0b) — qué funciona y qué degrada
 
 Celdas: `medido` (con evidencia de esta sesión/CI), `pendiente contribuidor`
