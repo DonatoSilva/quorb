@@ -1,8 +1,9 @@
-//! XDG GlobalShortcuts portal client (#312, T3a).
+//! XDG GlobalShortcuts portal client (#312, T3a–T3c).
 //!
 //! Linux-only module: the real D-Bus implementation lives behind
-//! `PortalBackend` so batching, id mapping, trigger conversion and the
-//! session lifecycle are testable without a desktop or D-Bus.
+//! `PortalBackend` (session) so batching, id mapping, trigger conversion and
+//! the session lifecycle are testable without a desktop or D-Bus; D-Bus error
+//! classification lives in `errors`.
 //!
 //! Trigger syntax follows the XDG shortcuts specification: modifiers `CTRL`,
 //! `ALT`, `SHIFT`, `NUM`, `LOGO` plus an xkbcommon keysym without the
@@ -13,15 +14,30 @@
 //! The synchronous [`crate::shortcuts::ShortcutRegistrar`] seam records an
 //! intent here and never opens D-Bus. The single `BindShortcuts` batch runs
 //! once on the long-lived task started at app boot.
+//!
+//! The app-id resolution (T3c) only reads
+//! `org.freedesktop.host.portal.Registry.Register` on the connection the
+//! session will use.
 
+mod app_id;
 mod convert;
+mod errors;
 mod intent;
 mod session;
 
-/// Default application id for the portal host registry. #312 T3a does not
-/// resolve the app id (that is T3c): the value is injected, and T3c replaces
-/// this default with the real `.desktop`-backed resolution.
+use std::future::Future;
+use std::pin::Pin;
+
+/// Default application id for the portal host registry (#312, S4). T3c
+/// resolves it through `Register`; the value is injected so it is not a
+/// hard-coded assumption inside the probe.
 pub(crate) const DEFAULT_APP_ID: &str = "es.egdev.quorb";
 
+pub(crate) use errors::{is_interface_missing, is_portal_absent};
 pub(crate) use intent::{action_for_shortcut_id, BoundShortcut, PortalIntent, PortalRegistrar};
 pub(crate) use session::{run_session, AshpdBackend, PortalUpdate};
+
+pub(crate) type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
+
+#[cfg(test)]
+pub(crate) use errors::test_errors;
